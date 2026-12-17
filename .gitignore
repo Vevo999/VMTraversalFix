@@ -1,0 +1,13 @@
+*.asi
+*.dll
+*.obj
+*.o
+*.exp
+*.lib
+*.pdb
+*.log
+*.zip
+build/
+VMTraversalFix.trails
+VMTraversalFix.guard
+VMTraversalFix.*.disabled
