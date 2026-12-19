@@ -1,6 +1,6 @@
-# VMTraversalFix - Valor Mortis
+# Valor Mortis Traversal StutterFix
 
-![VMTraversalFix](docs/cover.png)
+![Valor Mortis Traversal StutterFix](docs/cover.png)
 
 [English](README.md) | **Português**
 
@@ -10,7 +10,7 @@
 
 ## Configuração recomendada para o jogo ficar liso
 - **SCSKiller** para os **engasgos de shader** (cache de PSO / pré-compilação de shaders).
-- **VMTraversalFix** (este mod) para os **engasgos de travessia** (streaming, carregamento de áreas novas, girar a câmera).
+- **Valor Mortis Traversal StutterFix** (VMTraversalFix, este mod) para os **engasgos de travessia** (streaming, carregamento de áreas novas, girar a câmera).
 
 Os dois foram feitos para funcionar juntos: o VMTraversalFix não mexe em D3D12, DXGI, Streamline nem PSOs, então nunca conflita com o SCSKiller. O Ultra+ é opcional; o mod funciona com ou sem ele.
 

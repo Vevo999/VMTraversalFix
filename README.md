@@ -1,6 +1,6 @@
-# VMTraversalFix - Valor Mortis
+# Valor Mortis Traversal StutterFix
 
-![VMTraversalFix](docs/cover.png)
+![Valor Mortis Traversal StutterFix](docs/cover.png)
 
 **English** | [Português](README.pt-BR.md)
 
@@ -10,7 +10,7 @@
 
 ## Recommended setup for a smooth game
 - **SCSKiller** for **shader compilation stutters** (PSO caching / shader precompile).
-- **VMTraversalFix** (this mod) for **traversal stutters** (streaming, loading new areas, turning the camera).
+- **Valor Mortis Traversal StutterFix** (VMTraversalFix, this mod) for **traversal stutters** (streaming, loading new areas, turning the camera).
 
 The two were built to work together: VMTraversalFix does not touch D3D12, DXGI, Streamline or PSOs, so it never conflicts with SCSKiller. Ultra+ is optional; the mod works with or without it.
 
