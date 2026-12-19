@@ -6,7 +6,7 @@
 
 *Fixes traversal and camera-turn stutters, the December 2026 launch crash.*
 
-**Download:** [latest release](../../releases/latest) (`VMTraversalFix-1.1.1.zip`). Current version: **1.1.1**.
+**Download:** [latest release](../../releases/latest) (`VMTraversalFix-1.1.2.zip`). Current version: **1.1.2** (supports the 18/12/2026 game patch).
 
 ## Recommended setup for a smooth game
 - **SCSKiller** for **shader compilation stutters** (PSO caching / shader precompile).
@@ -116,7 +116,7 @@ NoFilmGrain=1
 ## Compatibility
 - Windows 10/11 64-bit, NVIDIA, AMD or Intel GPUs.
 - Works with SCSKiller (recommended) and with or without Ultra+. With Ultra+ installed, the mod hands its runtime settings to Ultra+ so they don't fight.
-- Memory-level fixes target the December 2026 build (27271468). On other builds they turn off automatically (the log says so) and everything else still works.
+- Memory-level fixes are mapped for two game builds: 27271468 (December 2026) and the 18/12/2026 patch. On any other build they turn off automatically (the log says so) and everything else still works.
 
 ## Uninstall
 Delete all VMTraversalFix.* files (and winmm.dll if you added it only for this mod).

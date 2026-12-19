@@ -38,7 +38,7 @@
 // Basics
 // ---------------------------------------------------------------------------------------
 
-static const wchar_t* kVersion = L"1.1.1 (build 1.24.0)";
+static const wchar_t* kVersion = L"1.1.2 (build 1.25.0)";
 static int g_vramOverrideMB;
 static wchar_t g_dir[MAX_PATH];          // folder of this .asi
 static wchar_t g_gameRoot[MAX_PATH];     // ...\Valor Mortis\ValorMortis
@@ -1593,10 +1593,127 @@ static const KnownCVar kKnown[] = {
 };
 
 static bool InKnownTable(const char* n) { for (auto& k : kKnown) if (!strcmp(k.name, n)) return true; return false; }
-static bool KnownBuild() {
+// 1.1.2: the addresses in this file are those of build 27271468 (TimeDateStamp 0xB6FE1EC0). The
+// 2026-12-18 patch (TimeDateStamp 0x1DB68DB6, SizeOfImage 0xBAB5000) moved them: each one was
+// re-resolved offline from the same registration code / instruction bytes and is mapped here.
+// An exe that is neither build gets none of the direct writes or code patches (safe fallback).
+struct RvaPair { uint32_t from, to; };
+static const RvaPair kRva20261218[] = {
+    { 0x02f6589e, 0x02f6607e },   // FRDGBufferPool::TickPoolElements cmp eax,1Eh (9 bytes match)
+    { 0x02f658a7, 0x02f66087 },   //   its free path (after the cmp/jbe)
+    { 0x02f65939, 0x02f66119 },   //   its keep branch (jbe target)
+    { 0x0a9d2044, 0x0a9d4044 },   // s.IoDispatcherBufferMemoryMB
+    { 0x0a9d2048, 0x0a9d4048 },   // s.IoDispatcherDecompressionWorkerCount
+    { 0x0a9ddfb8, 0x0a9dffb8 },   // gc.AllowParallelGC
+    { 0x0a9ddfdc, 0x0a9dffdc },   // gc.IncrementalBeginDestroyEnabled
+    { 0x0a9ddfe4, 0x0a9dffe4 },   // gc.IncrementalReachabilityTimeLimit
+    { 0x0aa0fca8, 0x0aa11ca8 },   // RHI.TransientAllocator.BufferCacheSize
+    { 0x0aa0fcac, 0x0aa11cac },   // RHI.TransientAllocator.TextureCacheSize
+    { 0x0aa0fcb0, 0x0aa11cb0 },   // RHI.TransientAllocator.GarbageCollectLatency
+    { 0x0aa12d30, 0x0aa14d30 },   // r.LumenScene.SurfaceCache.CardCapturesPerFrame
+    { 0x0aa16095, 0x0aa18095 },   // r.SceneCapture.CubeSinglePass
+    { 0x0aa16bc8, 0x0aa18bc8 },   // r.Shadow.MaxNumPointShadowCacheUpdatesPerFrame
+    { 0x0aa16bcc, 0x0aa18bcc },   // r.Shadow.MaxNumSpotShadowCacheUpdatesPerFrame
+    { 0x0aa18c30, 0x0aa1ac30 },   // d3d12.PoolAllocator.ReadOnlyTextureVRAMPoolSize
+    { 0x0aa22628, 0x0aa24628 },   // r.pso.EnableAsyncCacheConsolidation
+    { 0x0aa24380, 0x0aa26380 },   // r.RDG.TransientAllocator
+    { 0x0aa24388, 0x0aa26388 },   // r.RDG.TransientExtractedResources
+    { 0x0aa248d0, 0x0aa268d0 },   // GRenderTargetPool
+    { 0x0aa26b00, 0x0aa28b00 },   // grass.CullDistanceScale
+    { 0x0aa6b718, 0x0aa6d718 },   // s.UseBackgroundLevelStreaming
+    { 0x0aa6b71c, 0x0aa6d71c },   // s.AsyncLoadingTimeLimit
+    { 0x0aa6b720, 0x0aa6d720 },   // s.PriorityAsyncLoadingExtraTime
+    { 0x0aa6b724, 0x0aa6d724 },   // s.LevelStreamingActorsUpdateTimeLimit
+    { 0x0aa6b728, 0x0aa6d728 },   // s.PriorityLevelStreamingActorsUpdateExtraTime
+    { 0x0aa6b72c, 0x0aa6d72c },   // s.LevelStreamingComponentsRegistrationGranularity
+    { 0x0aa6b730, 0x0aa6d730 },   // s.LevelStreamingAddPrimitiveGranularity
+    { 0x0aa6b734, 0x0aa6d734 },   // s.LevelStreamingComponentsUnregistrationGranularity
+    { 0x0aa6b73c, 0x0aa6d73c },   // s.UnregisterComponentsTimeLimit
+    { 0x0aa6b740, 0x0aa6d740 },   // s.ForceGCAfterLevelStreamedOut
+    { 0x0aa6b744, 0x0aa6d744 },   // s.ContinuouslyIncrementalGCWhileLevelsPendingPurge
+    { 0x0aa96bb8, 0x0aa98bb8 },   // r.Nanite.Streaming.StreamingPoolSize
+    { 0x0aa96bbc, 0x0aa98bbc },   // r.Nanite.Streaming.NumInitialRootPages
+    { 0x0aa96bc8, 0x0aa98bc8 },   // r.Nanite.Streaming.MaxPendingPages
+    { 0x0aa96bd0, 0x0aa98bd0 },   // r.Nanite.Streaming.MaxPageInstallsPerFrame
+    { 0x0aaa0110, 0x0aaa2110 },   // gc.TimeBetweenPurgingPendingKillObjects
+    { 0x0aaa0124, 0x0aaa2124 },   // gc.IncrementalGCTimePerFrame
+    { 0x0ac2fce8, 0x0ac31d68 },   // r.SceneColorFringeQuality
+    { 0x0ac2fd48, 0x0ac31dc8 },   // r.MotionBlurQuality
+    { 0x0ac2ff58, 0x0ac31fd8 },   // r.RenderTargetPoolMin
+    { 0x0ac2ff70, 0x0ac31ff0 },   // t.IdleWhenNotForeground
+    { 0x0ac2ffb8, 0x0ac32038 },   // r.MaxAnisotropy
+    { 0x0ac300c0, 0x0ac32140 },   // r.ViewDistanceScale
+    { 0x0ad39d04, 0x0ad3bd84 },   // gc.FlushStreamingOnGC
+    { 0x0ad39e1c, 0x0ad3be9c },   // gc.AllowIncrementalReachability
+    { 0x0ad39e20, 0x0ad3bea0 },   // gc.AllowIncrementalGather
+    { 0x0ad71bb0, 0x0ad73c30 },   // r.GPUCrashDebugging.Aftermath
+    { 0x0ad71bc8, 0x0ad73c48 },   // r.GPUCrashDebugging.Aftermath.Markers
+    { 0x0ad71be0, 0x0ad73c60 },   // r.GPUCrashDebugging.Aftermath.Callstack
+    { 0x0ad71bf8, 0x0ad73c78 },   // r.GPUCrashDebugging.Aftermath.ResourceTracking
+    { 0x0ad71c28, 0x0ad73ca8 },   // r.GPUCrashDebugging.Aftermath.TrackAll
+    { 0x0ad71c40, 0x0ad73cc0 },   // r.GPUCrashDebugging.Aftermath.ShaderRegistration
+    { 0x0ae085f0, 0x0ae0a670 },   // r.SkyLight.RealTimeReflectionCapture.TimeSlice
+    { 0x0ae08608, 0x0ae0a688 },   // r.SkyLight.RealTimeReflectionCapture.TimeSlice.SkyCloudCubeFacePerFrame
+    { 0x0ae100e8, 0x0ae12168 },   // r.FilmGrain
+    { 0x0ae10910, 0x0ae12990 },   // r.SceneRenderTargetResizeMethod
+    { 0x0ae115a8, 0x0ae13628 },   // r.StaticMeshLODDistanceScale
+    { 0x0ae2e1c8, 0x0ae30248 },   // r.Shadow.Virtual.MaxPhysicalPages
+    { 0x0ae409e8, 0x0ae42a68 },   // d3d12.PoolAllocator.RTUAVTextureVRAMPoolSize
+    { 0x0ae409ec, 0x0ae42a6c },   // d3d12.PoolAllocator.RTUAVTextureMaxAllocationSize
+    { 0x0ae40a20, 0x0ae42aa0 },   // D3D12.ResidencyManagement
+    { 0x0ae41344, 0x0ae433c4 },   // D3D12.AdjustTexturePoolSizeBasedOnBudget
+    { 0x0ae4d840, 0x0ae4f8c0 },   // r.pso.evictiontime
+    { 0x0ae4e3a8, 0x0ae50428 },   // r.GPUCrashDebugging
+    { 0x0ae4e3c0, 0x0ae50440 },   // r.GPUCrashDebugging.Breadcrumbs
+    { 0x0ae604b8, 0x0ae62538 },   // cached TConsoleVariableData<int>* of r.RenderTargetPoolMin
+    { 0x0ae97774, 0x0ae997f4 },   // s.AsyncLoadingUseFullTimeLimit
+    { 0x0ae97778, 0x0ae997f8 },   // s.LevelStreamingRouteActorEndPlayForRemoveFromWorldGranularity
+    { 0x0ae9fa18, 0x0aea1a98 },   // foliage.DitheredLOD
+    { 0x0aebb140, 0x0aebd1c0 },   // r.DefaultFeature.MotionBlur
+    { 0x0aebb1d0, 0x0aebd250 },   // r.MotionBlur.Max
+    { 0x0aebb200, 0x0aebd280 },   // r.SceneColorFringe.Max
+    { 0x0aec2518, 0x0aec4598 },   // r.Streaming.AllowParallelStreamingRenderAssets
+    { 0x0aec2888, 0x0aec4908 },   // r.Streaming.OverlapAssetAndLevelTicks
+    { 0x0aec2950, 0x0aec49d0 },   // r.Streaming.AmortizeCPUToGPUCopy
+    { 0x0aec2968, 0x0aec49e8 },   // r.Streaming.MaxNumTexturesToStreamPerFrame
+    { 0x0aec2980, 0x0aec4a00 },   // r.Streaming.UseBackgroundThreadPool
+    { 0x0aec3268, 0x0aec52e8 },   // r.Streaming.UseFixedPoolSize
+    { 0x0aec3280, 0x0aec5300 },   // r.Streaming.PoolSize
+    { 0x0aec32c8, 0x0aec5348 },   // r.Streaming.MaxTempMemoryAllowed
+    { 0x0aec32e0, 0x0aec5360 },   // r.Streaming.DropMips
+    { 0x0aec3340, 0x0aec53c0 },   // r.Streaming.HiddenPrimitiveScale
+    { 0x0aec33d0, 0x0aec5450 },   // r.Streaming.LimitPoolSizeToVRAM
+    { 0x0aec34a8, 0x0aec5528 },   // r.Streaming.FramesForFullUpdate
+    { 0x0aec7050, 0x0aec90d0 },   // r.VT.MaxUploadsPerFrame
+    { 0x0aec8f40, 0x0aecafc0 },   // wp.Runtime.HLOD.WarmupEnabled
+    { 0x0aec8f58, 0x0aecafd8 },   // wp.Runtime.HLOD.WarmupVT
+    { 0x0aec8f70, 0x0aecaff0 },   // wp.Runtime.HLOD.WarmupNanite
+    { 0x0aec8f88, 0x0aecb008 },   // wp.Runtime.HLOD.WarmupNumFrames
+    { 0x0aeca628, 0x0aecc6a8 },   // t.MaxFPS
+};
+static int DetectBuild() {
     auto base = (uint8_t*)GetModuleHandleW(nullptr);
     auto nt = (IMAGE_NT_HEADERS*)(base + ((IMAGE_DOS_HEADER*)base)->e_lfanew);
-    return nt->FileHeader.TimeDateStamp == 0xB6FE1EC0 && nt->OptionalHeader.SizeOfImage == 0xBAB2000;
+    uint32_t ts = nt->FileHeader.TimeDateStamp, sz = nt->OptionalHeader.SizeOfImage;
+    if (ts == 0xB6FE1EC0 && sz == 0xBAB2000) return 1;   // 1.009, Steam build 27271468
+    if (ts == 0x1DB68DB6 && sz == 0xBAB5000) return 2;   // patch of 2026-12-18
+    return 0;
+}
+static int Build() { static int b = DetectBuild(); return b; }
+static bool KnownBuild() { return Build() != 0; }
+static const wchar_t* BuildName() { return Build() == 1 ? L"27271468" : Build() == 2 ? L"2026-12-18" : L"unknown"; }
+static uint32_t MapRva(uint32_t rva) {
+    if (Build() != 2) return rva;
+    for (auto& p : kRva20261218) if (p.from == rva) return p.to;
+    return 0;
+}
+// address in the running exe of a build-27271468 RVA; an RVA without a mapping gives a zeroed
+// scratch buffer (code checks fail, cached pointers read null) instead of random exe memory
+static uint8_t* At(uint32_t rva) {
+    uint32_t m = MapRva(rva);
+    static uint8_t dummy[64];
+    if (!m) return dummy;
+    return (uint8_t*)GetModuleHandleW(nullptr) + m;
 }
 
 static bool OurValue(const char* name, std::string& out) {
@@ -1630,14 +1747,14 @@ static void EarlyWriteCVars() {
     for (auto& k : kKnown) {
         uint32_t want;
         if (!k.early || !ParseWant(k, want)) continue;
-        volatile uint32_t* p = (volatile uint32_t*)(base + k.rva);
+        volatile uint32_t* p = (volatile uint32_t*)At(k.rva);
         DWORD old;
         if (*p == k.defBits && VirtualProtect((void*)p, 4, PAGE_READWRITE, &old)) {
             *p = want; n++;
             if (old != PAGE_READWRITE) VirtualProtect((void*)p, 4, old, &old);
         }
     }
-    Log(L"cvars direct: %d engine settings written before the engine starts (build 27271468)", n);
+    Log(L"cvars direct: %d engine settings written before the engine starts (build %ls)", n, BuildName());
 }
 
 // 1.16: camera-turn stutters. With r.RDG.TransientAllocator=0 every render-graph texture and buffer
@@ -1649,7 +1766,7 @@ static void EarlyWriteCVars() {
 static void PatchRDGBufferPool() {
     if (g_cfg.KeepRDGBuffersFrames <= 30 || !KnownBuild()) return;
     auto base = (uint8_t*)GetModuleHandleW(nullptr);
-    uint8_t* site = base + 0x2F6589E;
+    uint8_t* site = At(0x2F6589E);
     static const uint8_t expect[9] = { 0x83, 0xF8, 0x1E, 0x0F, 0x86, 0x92, 0x00, 0x00, 0x00 };
     if (memcmp(site, expect, 9) != 0) { Log(L"rdg pool: code at exe+0x2F6589E differs, not patched"); return; }
     // a stub page within +-2 GB of the exe
@@ -1659,7 +1776,7 @@ static void PatchRDGBufferPool() {
         if (stub) break;
     }
     if (!stub) { Log(L"rdg pool: no stub memory near the exe, not patched"); return; }
-    uint8_t* keep = base + 0x2F65939; uint8_t* back = base + 0x2F658A7;
+    uint8_t* keep = At(0x2F65939); uint8_t* back = At(0x2F658A7);
     uint32_t n = (uint32_t)std::min(g_cfg.KeepRDGBuffersFrames, 100000);
     uint8_t* q = stub;
     *q++ = 0x3D; memcpy(q, &n, 4); q += 4;                                           // cmp eax, n
@@ -1685,7 +1802,7 @@ static void ApplyRTPoolMin() {
     std::string ours; if (!OurValue("r.RenderTargetPoolMin", ours)) return;
     int want = atoi(ours.c_str());
     auto base = (uint8_t*)GetModuleHandleW(nullptr);
-    volatile int32_t* d = *(volatile int32_t**)(base + 0xAE604B8);
+    volatile int32_t* d = *(volatile int32_t**)At(0xAE604B8);
     if (!d) return;
     int cur0 = d[0], cur1 = d[1];
     if (cur1 == want && cur0 == want) { if (tries == 0) Log(L"cvars readback: r.RenderTargetPoolMin = %d (applied)", want); tries = 3; return; }
@@ -1805,9 +1922,9 @@ static bool DirectRuntimeName(const char* n) {
 static void* CVarSlot(const AllCVar& c, int& kind) {
     auto base = (uint8_t*)GetModuleHandleW(nullptr);
     kind = c.kind;
-    if (c.kind <= 2) return base + c.rva;
-    void* data = *(void**)(base + c.rva + 0x10);
-    if (!data || *(void**)(base + c.rva + 8) == nullptr) return nullptr;    // not constructed yet
+    if (c.kind <= 2) return At(c.rva);
+    void* data = *(void**)(At(c.rva) + 0x10);
+    if (!data || *(void**)(At(c.rva) + 8) == nullptr) return nullptr;    // not constructed yet
     return data;
 }
 static int g_directApplied, g_directFixed;
@@ -1859,7 +1976,7 @@ static void CheckCVars(bool firstPass) {
         if (!OurValue(k.name, ours)) continue;
         if (g_adaptiveOn && (k.rva == 0xaa6b71c || k.rva == 0xaa6b724)) continue;
         if (k.rva == 0xaaa0110 && g_gcHeld) continue;
-        volatile uint32_t* p = (volatile uint32_t*)(base + k.rva);
+        volatile uint32_t* p = (volatile uint32_t*)At(k.rva);
         uint32_t cur = *p, want;
         if (k.isFloat) { float f = (float)atof(ours.c_str()); memcpy(&want, &f, 4); }
         else want = (uint32_t)atol(ours.c_str());
@@ -1905,10 +2022,10 @@ static void SetBudget(float ms) {
     g_curBudget = ms;
     auto base = (uint8_t*)GetModuleHandleW(nullptr);
     // s.AsyncLoadingTimeLimit and s.LevelStreamingActorsUpdateTimeLimit (plain floats)
-    *(volatile float*)(base + 0xaa6b71c) = ms;
+    *(volatile float*)At(0xaa6b71c) = ms;
     // actor registration stays short while playing (the game's own value is 1.0 ms); loading gets it all
     float actors = ms >= 10.0f ? ms : (ms / 3.0f < 0.5f ? 0.5f : (ms / 3.0f > 1.0f ? 1.0f : ms / 3.0f));
-    *(volatile float*)(base + 0xaa6b724) = actors;
+    *(volatile float*)At(0xaa6b724) = actors;
 }
 
 // 1.15 (idea from OblivionPerfFix GcPassAfterBusy): the timed GC pass fires when its timer runs
@@ -1918,7 +2035,7 @@ static double g_gcHoldUntil, g_gcHoldStart; static uint32_t g_gcBase; static LON
 static void GcHold(double t, bool hitch) {
     static bool known = KnownBuild();
     if (!g_cfg.GcAfterBusy || !known) return;
-    volatile uint32_t* p = (volatile uint32_t*)((uint8_t*)GetModuleHandleW(nullptr) + 0xaaa0110);
+    volatile uint32_t* p = (volatile uint32_t*)(At(0xaaa0110));
     if (hitch && !g_loading) {
         if (!g_gcHeld) {
             g_gcBase = *p; g_gcHoldStart = t;
@@ -1943,11 +2060,11 @@ static void RenderAdapt(double t, bool hitch, double dt) {
     if (want == state) return;
     state = want;
     auto base = (uint8_t*)GetModuleHandleW(nullptr);
-    *(volatile int32_t*)(base + 0xaa16bc8) = want ? -1 : 2;     // point light shadow cache updates
-    *(volatile int32_t*)(base + 0xaa16bcc) = want ? -1 : 2;     // spot light shadow cache updates
+    *(volatile int32_t*)At(0xaa16bc8) = want ? -1 : 2;     // point light shadow cache updates
+    *(volatile int32_t*)At(0xaa16bcc) = want ? -1 : 2;     // spot light shadow cache updates
     if (!g_ultraPlus) {
-        *(volatile int32_t*)(base + 0xaa12d30) = want ? 300 : 150; // Lumen card captures
-        *(volatile int32_t*)(base + 0xaa96bd0) = want ? 128 : 64;  // Nanite page installs
+        *(volatile int32_t*)At(0xaa12d30) = want ? 300 : 150; // Lumen card captures
+        *(volatile int32_t*)At(0xaa96bd0) = want ? 128 : 64;  // Nanite page installs
     }
     if (want) g_renderFull++; else g_renderLimited++;
 }
@@ -1968,7 +2085,7 @@ static void OnFrame(double t) {
     }
     if (!g_adaptiveOn) return;
     float minMs = g_cfg.AdaptiveMinMs10 / 10.0f, maxMs = g_cfg.AdaptiveMaxMs10 / 10.0f;
-    if (dt > 250) { if (g_gcHeld) { *(volatile uint32_t*)((uint8_t*)GetModuleHandleW(nullptr) + 0xaaa0110) = g_gcBase; g_gcHeld = false; }
+    if (dt > 250) { if (g_gcHeld) { *(volatile uint32_t*)(At(0xaaa0110)) = g_gcBase; g_gcHeld = false; }
         g_loading = true; g_loadingUntilSmooth = t + 2.0; SetBudget((float)g_cfg.AdaptiveLoadingMs); return; }
     if (g_loading) {
         if (dt > 40) g_loadingUntilSmooth = t + 2.0;
@@ -2018,7 +2135,7 @@ static void ReportFrames(bool summary) {
     for (int i = 1000; i >= 0; i--) { acc += g_hist[i]; if (!p999 && acc * 1000 >= n) p999 = i / 4.0; if (!p99 && acc * 100 >= n) { p99 = i / 4.0; break; } }
     double avg = g_frameSumUs / 1000.0 / g_frames;
     if (KnownBuild()) {
-        uint32_t kb = *(volatile uint32_t*)((uint8_t*)GetModuleHandleW(nullptr) + 0xAA248D0 + 0x48);
+        uint32_t kb = *(volatile uint32_t*)(At(0xAA248D0) + 0x48);
         DEVMODEW dm{}; dm.dmSize = sizeof dm;
         int hz = EnumDisplaySettingsW(nullptr, ENUM_CURRENT_SETTINGS, &dm) ? (int)dm.dmDisplayFrequency : 0;
         Log(L"gpu pools: render target pool %u MB in use+unused; monitor %d Hz", kb / 1024, hz);

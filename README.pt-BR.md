@@ -6,7 +6,7 @@
 
 *Corrige os engasgos de travessia e ao girar a câmera, o crash ao iniciar de dezembro de 2026.*
 
-**Download:** [última versão](../../releases/latest) (`VMTraversalFix-1.1.1.zip`). Versão atual: **1.1.1**.
+**Download:** [última versão](../../releases/latest) (`VMTraversalFix-1.1.2.zip`). Versão atual: **1.1.2** (compatível com o patch de 18/12/2026).
 
 ## Configuração recomendada para o jogo ficar liso
 - **SCSKiller** para os **engasgos de shader** (cache de PSO / pré-compilação de shaders).
@@ -116,7 +116,7 @@ NoFilmGrain=1
 ## Compatibilidade
 - Windows 10/11 64 bits, placas NVIDIA, AMD ou Intel.
 - Funciona com o SCSKiller (recomendado) e com ou sem o Ultra+. Com o Ultra+ instalado, o mod entrega os ajustes de runtime ao Ultra+ para os dois não brigarem.
-- As correções que escrevem na memória do jogo valem para a build de dezembro de 2026 (27271468). Em outra build elas se desligam sozinhas (o log avisa) e o resto continua funcionando.
+- As correções que escrevem na memória do jogo valem para duas builds: 27271468 (dezembro de 2026) e o patch de 18/12/2026. Em qualquer outra build elas se desligam sozinhas (o log avisa) e o resto continua funcionando.
 
 ## Desinstalar
 Apague todos os arquivos VMTraversalFix.* (e o winmm.dll, se você colocou só para este mod).
