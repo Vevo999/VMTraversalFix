@@ -38,7 +38,7 @@
 // Basics
 // ---------------------------------------------------------------------------------------
 
-static const wchar_t* kVersion = L"1.1.2 (build 1.25.0)";
+static const wchar_t* kVersion = L"1.1.5 (build 1.28.0)";
 static int g_vramOverrideMB;
 static wchar_t g_dir[MAX_PATH];          // folder of this .asi
 static wchar_t g_gameRoot[MAX_PATH];     // ...\Valor Mortis\ValorMortis
@@ -124,8 +124,9 @@ struct Config {
     int  NoPSOEviction = 1;         // UE PSO cache: no mass eviction every 60 s
     int  NoGPUCrashDebugging = 1;   // Aftermath/breadcrumbs off (CPU on RenderThread/RHIThread)
     int  NoResidencyManagement = 1; // D3D12 MakeResident/Evict calls off (VRAM >= 12 GB)
-    int  LODBoost = 1;              // 1.0.4: higher LOD for longer, longer draw/grass distances (less pop-in, a bit more GPU)
+    int  LODBoost = -1;             // 1.1.5: -1 = auto (by VRAM)              // 1.0.4: higher LOD for longer, longer draw/grass distances (less pop-in, a bit more GPU)
     int  AdaptiveRender = 1;        // 1.0.3: full game values for shadows/Lumen/Nanite while frames are calm, limited only around hitches/loading
+    int  AdaptiveShadows = -1;      // 1.1.5: -1 = auto (by VRAM + CPU threads)       // 1.1.4: 0 = shadow cache updates and Nanite page installs never limited (game values always)
     int  RenderSpikes = 1;          // time-sliced sky capture, Lumen card captures, VSM pool, shadow cache, Nanite installs
     int  StreamingThreads = 1;      // texture streaming in parallel / background
     int  HLODWarmup = 1;
@@ -258,10 +259,14 @@ static const char* kDefaultIni =
 "RenderSpikes=1\r\n"
 "; 1 = sombras, Lumen e Nanite na qualidade do jogo enquanto o frame esta folgado; o limite so entra em carregamentos e por 1 s apos um engasgo\r\n"
 "AdaptiveRender=1\r\n"
+"; 0 = sombras (cache de sombras) e Nanite nunca limitados, nem em carregamentos | 1 = limitados so em carregamentos\r\n"
+"; auto = 0 em PCs com 12 GB+ de VRAM e 12+ threads de CPU, 1 nos outros\r\n"
+"AdaptiveShadows=auto\r\n"
 "\r\n[Quality]\r\n"
 "; menos pop-in: modelos ficam no detalhe maximo por mais distancia, objetos e grama aparecem mais longe.\r\n"
 "; 0 = jogo | 1 = alto (LOD 0,6x, distancia 1,5x) | 2 = maximo (LOD 0,4x, distancia 2x). Custa um pouco de GPU, nao de CPU.\r\n"
-"LODBoost=1\r\n"
+"; auto = 2 com 16 GB+ de VRAM, 1 com 10 GB+, 0 abaixo disso\r\n"
+"LODBoost=auto\r\n"
 "; Streaming de texturas em paralelo ao tick dos niveis, pool fixo\r\n"
 "StreamingThreads=1\r\n"
 "; Modelos de longe (HLOD) da proxima area aquecidos alguns frames antes de aparecer\r\n"
@@ -368,7 +373,14 @@ static void LoadConfig() {
     I(L"CVars", L"EngineIniVisual", g_cfg.EngineIniVisual);
     I(L"CVars", L"DirectRuntime", g_cfg.DirectRuntime);
     I(L"Extra", L"AdaptiveRender", g_cfg.AdaptiveRender);
-    I(L"Quality", L"LODBoost", g_cfg.LODBoost);
+    auto A = [&](const wchar_t* sec, const wchar_t* key, int& v) {   // number or "auto" (-1)
+        wchar_t b[32] = {};
+        GetPrivateProfileStringW(sec, key, L"", b, 32, ini.c_str());
+        if (!b[0] || !_wcsicmp(b, L"auto")) return;   // keep the default (auto)
+        v = _wtoi(b);
+    };
+    A(L"Extra", L"AdaptiveShadows", g_cfg.AdaptiveShadows);
+    A(L"Quality", L"LODBoost", g_cfg.LODBoost);
     I(L"Profiler", L"Enable", g_cfg.Profiler);
     I(L"CVars", L"VRAMMB", g_vramOverrideMB);
     I(L"Profiler", L"MinMs", g_cfg.ProfilerMinMs);
@@ -413,6 +425,19 @@ static void ApplyFrametime() {
 // ---------------------------------------------------------------------------------------
 
 
+static uint64_t QueryVRAMMB();
+// 1.1.5: settings left on "auto" are chosen from the PC, so every player gets the tuned values
+static void ResolveAuto() {
+    uint64_t vram = QueryVRAMMB();
+    DWORD cpus = GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
+    bool autoLod = g_cfg.LODBoost < 0, autoSh = g_cfg.AdaptiveShadows < 0;
+    if (autoLod) g_cfg.LODBoost = vram >= 16000 ? 2 : (vram >= 10000 || vram == 0) ? 1 : 0;
+    if (autoSh) g_cfg.AdaptiveShadows = (vram >= 12000 && cpus >= 12) ? 0 : 1;
+    Log(L"auto: VRAM %llu MB, %lu CPU threads -> LODBoost %d%ls, AdaptiveShadows %d%ls, virtual shadow pages %ls",
+        (unsigned long long)vram, cpus, g_cfg.LODBoost, autoLod ? L" (auto)" : L" (ini)",
+        g_cfg.AdaptiveShadows, autoSh ? L" (auto)" : L" (ini)",
+        vram >= 10000 ? L"8192" : vram >= 6000 ? L"4096" : L"game");
+}
 static bool IsWine() { HMODULE n = GetModuleHandleW(L"ntdll.dll"); return n && GetProcAddress(n, "wine_get_version"); }
 static uint64_t QueryVRAMMBReg();
 static uint64_t QueryVRAMMB() {
@@ -504,6 +529,7 @@ static std::string BuildCVarBlock(uint64_t vramMB) {
         add("r.SceneRenderTargetResizeMethod", "2");
         add("r.LumenScene.SurfaceCache.CardCapturesPerFrame", "150");
         if (vramMB >= 10000) add("r.Shadow.Virtual.MaxPhysicalPages", "8192");
+        else if (vramMB >= 6000) add("r.Shadow.Virtual.MaxPhysicalPages", "4096");   // 1.1.5: game uses 2048
         add("r.Shadow.MaxNumPointShadowCacheUpdatesPerFrame", "2");
         add("r.Shadow.MaxNumSpotShadowCacheUpdatesPerFrame", "2");
         add("r.Nanite.Streaming.MaxPageInstallsPerFrame", "64");
@@ -1747,6 +1773,7 @@ static void EarlyWriteCVars() {
     for (auto& k : kKnown) {
         uint32_t want;
         if (!k.early || !ParseWant(k, want)) continue;
+        if (!g_cfg.AdaptiveShadows && k.rva == 0xaa96bd0) continue;   // Nanite installs stay at the game's value
         volatile uint32_t* p = (volatile uint32_t*)At(k.rva);
         DWORD old;
         if (*p == k.defBits && VirtualProtect((void*)p, 4, PAGE_READWRITE, &old)) {
@@ -1927,6 +1954,14 @@ static void* CVarSlot(const AllCVar& c, int& kind) {
     if (!data || *(void**)(At(c.rva) + 8) == nullptr) return nullptr;    // not constructed yet
     return data;
 }
+// +1: higher is better quality (only raised), -1: lower is better (only lowered), 0: plain value
+static int QualityDirection(const char* n) {
+    static const char* up[] = { "r.Shadow.Virtual.MaxPhysicalPages", "r.Nanite.Streaming.StreamingPoolSize",
+        "r.Streaming.PoolSize", "r.ViewDistanceScale", "grass.CullDistanceScale", "r.MaxAnisotropy" };
+    for (auto u : up) if (!strcmp(n, u)) return 1;
+    if (!strcmp(n, "r.StaticMeshLODDistanceScale")) return -1;
+    return 0;
+}
 static int g_directApplied, g_directFixed;
 static void ApplyDirectRuntime(bool first) {
     if (!g_cfg.DirectRuntime || g_ultraPlus || !KnownBuild()) return;
@@ -1956,9 +1991,25 @@ static void ApplyDirectRuntime(bool first) {
             volatile uint32_t* q = (volatile uint32_t*)p;
             bool same = q[0] == want && (kind <= 2 || q[1] == want);
             if (same) { applied++; continue; }
-            if (count[i] >= 5) continue;
+            // 1.1.3: quality budgets never go below what the game's own settings chose (e.g. a
+            // scalability level with more virtual shadow map pages than ours keeps its value)
+            int dir = QualityDirection(c.name);
+            if (dir) {
+                uint32_t cur = q[0];
+                double cv = isF ? (double)*(volatile float*)q : (double)(int32_t)cur;
+                double wv = isF ? atof(v.c_str()) : (double)(int32_t)want;
+                if ((dir > 0 && cv >= wv) || (dir < 0 && cv <= wv)) {
+                    if (!(count[i] & 0x80)) { count[i] |= 0x80; Log(L"direct: %hs kept at the game's %g (better than our %hs)", c.name, cv, v.c_str()); }
+                    applied++; continue;
+                }
+            }
+            if ((count[i] & 0x7F) >= 5) continue;
+            if (!(count[i] & 0x7F)) {
+                if (isF) Log(L"direct: %hs %g -> %hs", c.name, (double)*(volatile float*)q, v.c_str());
+                else Log(L"direct: %hs %d -> %hs", c.name, (int)(int32_t)q[0], v.c_str());
+            }
             count[i]++; q[0] = want; if (kind >= 3) q[1] = want; fixed++;
-            if (count[i] == 5) Log(L"direct: %hs keeps being changed by the game, left to it", c.name);
+            if ((count[i] & 0x7F) == 5) Log(L"direct: %hs keeps being changed by the game, left to it", c.name);
         }
     }
     g_directApplied = applied; g_directFixed += fixed;
@@ -2060,11 +2111,12 @@ static void RenderAdapt(double t, bool hitch, double dt) {
     if (want == state) return;
     state = want;
     auto base = (uint8_t*)GetModuleHandleW(nullptr);
-    *(volatile int32_t*)At(0xaa16bc8) = want ? -1 : 2;     // point light shadow cache updates
-    *(volatile int32_t*)At(0xaa16bcc) = want ? -1 : 2;     // spot light shadow cache updates
+    bool full = want || !g_cfg.AdaptiveShadows;
+    *(volatile int32_t*)At(0xaa16bc8) = full ? -1 : 2;     // point light shadow cache updates
+    *(volatile int32_t*)At(0xaa16bcc) = full ? -1 : 2;     // spot light shadow cache updates
     if (!g_ultraPlus) {
         *(volatile int32_t*)At(0xaa12d30) = want ? 300 : 150; // Lumen card captures
-        *(volatile int32_t*)At(0xaa96bd0) = want ? 128 : 64;  // Nanite page installs
+        *(volatile int32_t*)At(0xaa96bd0) = full ? 128 : 64;  // Nanite page installs
     }
     if (want) g_renderFull++; else g_renderLimited++;
 }
@@ -2356,6 +2408,7 @@ static void Init() {
         return;
     }
     LoadConfig();
+    ResolveAuto();
     g_mainTid = GetCurrentThreadId();
     if (g_cfg.FixNullBlueprintCalls) InstallCrashFix();
     CheckCrashGuard();
