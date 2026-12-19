@@ -6,7 +6,7 @@
 
 *Fixes traversal and camera-turn stutters, the December 2026 launch crash.*
 
-**Download:** [latest release](../../releases/latest) (`VMTraversalFix-1.1.2.zip`). Current version: **1.1.2** (supports the 18/12/2026 game patch).
+**Download:** [latest release](../../releases/latest) (`VMTraversalFix-1.1.5.zip`). Current version: **1.1.5** (supports the 18/12/2026 game patch; settings auto-detected per PC).
 
 ## Recommended setup for a smooth game
 - **SCSKiller** for **shader compilation stutters** (PSO caching / shader precompile).
@@ -27,7 +27,7 @@ VMTraversalFix does **not** lower any graphics setting, resolution or texture qu
 - **No more camera-turn stutters**: keeps GPU buffers and render targets alive instead of destroying and re-creating them.
 - **Smoother streaming**: spreads area loading over several frames and delays garbage collection right after a hitch so two spikes don't stack.
 - **Launch crash fix** for the 10/12/2026 patch (Blueprint call to a missing New Game+ function).
-- **Less pop-in** (optional): `[Quality] LODBoost = 0 game | 1 high | 2 max`
+- **Less pop-in** (optional): `[Quality] LODBoost = auto (by VRAM) | 0 game | 1 high | 2 max`
 - Anisotropic filtering x16, no motion blur, no chromatic aberration, no film grain.
 - **Crash protection**: if the game closes twice in the first 90 s, the mod enters safe mode. If the game updates, the version-specific fixes switch themselves off and the rest keeps working.
 
@@ -105,7 +105,7 @@ Everything is commented in the ini. Delete the ini to restore defaults.
 Auto=1            ; 1 = decides preload by your RAM/SSD/CPU, 0 = use the manual values
 
 [Quality]
-LODBoost=1        ; 0 game | 1 high | 2 max (less pop-in, small GPU cost)
+LODBoost=auto     ; auto (16 GB+ VRAM -> 2, 10 GB+ -> 1) | 0 game | 1 high | 2 max
 
 [Visual]
 NoMotionBlur=1

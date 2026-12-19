@@ -6,7 +6,7 @@
 
 *Corrige os engasgos de travessia e ao girar a câmera, o crash ao iniciar de dezembro de 2026.*
 
-**Download:** [última versão](../../releases/latest) (`VMTraversalFix-1.1.2.zip`). Versão atual: **1.1.2** (compatível com o patch de 18/12/2026).
+**Download:** [última versão](../../releases/latest) (`VMTraversalFix-1.1.5.zip`). Versão atual: **1.1.5** (compatível com o patch de 18/12/2026; configurações automáticas para cada PC).
 
 ## Configuração recomendada para o jogo ficar liso
 - **SCSKiller** para os **engasgos de shader** (cache de PSO / pré-compilação de shaders).
@@ -27,7 +27,7 @@ O VMTraversalFix **não** reduz nenhuma configuração gráfica, resolução ou 
 - **Fim dos engasgos ao girar a câmera**: guarda buffers e texturas de render da GPU em vez de apagar e recriar.
 - **Streaming mais suave**: divide o carregamento de áreas em vários frames e segura a coleta de lixo logo depois de um engasgo, para não empilhar dois picos.
 - **Correção do crash ao iniciar** do patch de 10/12/2026 (Blueprint chamando uma função de New Game+ que não existe).
-- **Menos pop-in** (opcional): `[Quality] LODBoost = 0 jogo | 1 alto | 2 máximo`
+- **Menos pop-in** (opcional): `[Quality] LODBoost = auto (pela VRAM) | 0 jogo | 1 alto | 2 máximo`
 - Filtro anisotrópico x16, sem motion blur, sem aberração cromática, sem granulado.
 - **Proteção contra crash**: se o jogo fechar 2 vezes seguidas nos primeiros 90 s, o mod entra em modo seguro. Se o jogo atualizar, as correções ligadas à versão se desligam sozinhas e o resto continua funcionando.
 
@@ -105,7 +105,7 @@ Tudo está comentado no ini. Apague o ini para voltar aos padrões.
 Auto=1            ; 1 = decide o pré-carregamento pela sua RAM/SSD/CPU, 0 = usa os valores manuais
 
 [Quality]
-LODBoost=1        ; 0 jogo | 1 alto | 2 máximo (menos pop-in, pouco custo de GPU)
+LODBoost=auto     ; auto (16 GB+ de VRAM -> 2, 10 GB+ -> 1) | 0 jogo | 1 alto | 2 máximo
 
 [Visual]
 NoMotionBlur=1
